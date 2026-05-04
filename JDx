@@ -1,0 +1,213 @@
+-- Roblox Lua: JDxHub V2 Command Cooldowns Panel
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local oldGui = playerGui:FindFirstChild("JDxHubV2")
+if oldGui then oldGui:Destroy() end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "JDxHubV2"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 220, 0, 380)
+mainFrame.Position = UDim2.new(0.5, -125, 0.5, -250)
+mainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+mainFrame.BorderSizePixel = 0
+mainFrame.BackgroundTransparency = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Parent = screenGui
+
+local cornerRadius = Instance.new("UICorner")
+cornerRadius.CornerRadius = UDim.new(0, 12)
+cornerRadius.Parent = mainFrame
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, 0, 0, 28)
+titleLabel.Position = UDim2.new(0, 0, 0, 8)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "JDxHub V2"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 18
+titleLabel.TextXAlignment = Enum.TextXAlignment.Center
+titleLabel.Parent = mainFrame
+
+local subtitleLabel = Instance.new("TextLabel")
+subtitleLabel.Size = UDim2.new(1, 0, 0, 18)
+subtitleLabel.Position = UDim2.new(0, 0, 0, 34)
+subtitleLabel.BackgroundTransparency = 1
+subtitleLabel.Text = "Command Cooldowns"
+subtitleLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+subtitleLabel.Font = Enum.Font.Gotham
+subtitleLabel.TextSize = 12
+subtitleLabel.TextXAlignment = Enum.TextXAlignment.Center
+subtitleLabel.Parent = mainFrame
+
+local divider = Instance.new("Frame")
+divider.Size = UDim2.new(0.9, 0, 0, 2)
+divider.Position = UDim2.new(0.05, 0, 0, 56)
+divider.BackgroundTransparency = 0
+divider.BorderSizePixel = 0
+divider.Parent = mainFrame
+
+local dividerGradient = Instance.new("UIGradient")
+dividerGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0,   Color3.fromRGB(0, 0, 0)),
+    ColorSequenceKeypoint.new(0.1, Color3.fromRGB(80, 80, 80)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 120, 120)),
+    ColorSequenceKeypoint.new(0.9, Color3.fromRGB(80, 80, 80)),
+    ColorSequenceKeypoint.new(1,   Color3.fromRGB(0, 0, 0))
+}
+dividerGradient.Parent = divider
+
+-- ================== TITANZ COOLDOWN LOGIC (copied exactly) ==================
+
+local commandCooldowns = {
+    rocket      = 120,
+    ragdoll     = 30,
+    balloon     = 30,
+    inverse     = 60,
+    nightvision = 60,
+    jail        = 60,
+    tiny        = 60,
+    jumpscare   = 60,
+    morph       = 60,
+    control     = 60,
+}
+
+local lastCommandUse = {}
+
+local function isCommandOnCooldown(command)
+    local lastUse = lastCommandUse[command]
+    if not lastUse then return false end
+    local cooldownTime = commandCooldowns[command] or 0
+    return (tick() - lastUse) < cooldownTime
+end
+
+local function getRemainingCooldown(command)
+    local lastUse = lastCommandUse[command]
+    if not lastUse then return 0 end
+    local cooldownTime = commandCooldowns[command] or 0
+    local remaining = cooldownTime - (tick() - lastUse)
+    return math.max(0, remaining)
+end
+
+-- ================== NAMECALL HOOK (sets lastCommandUse like titanz's executeCommand does) ==================
+
+local mt = getrawmetatable(game)
+local oldNamecall = mt.__namecall
+setreadonly(mt, false)
+mt.__namecall = newcclosure(function(self, ...)
+    local method = getnamecallmethod()
+    if method == "FireServer" and self.Name == "ExecuteCommand" then
+        local args = {...}
+        local command = args[2]
+        if command and commandCooldowns[command] then
+            lastCommandUse[command] = tick()  -- exact same as titanz line 399
+        end
+    end
+    return oldNamecall(self, ...)
+end)
+setreadonly(mt, true)
+
+-- ================== COOLDOWN ROWS ==================
+
+local commandList = {
+    { name = "Jail",        key = "jail"        },
+    { name = "Rocket",      key = "rocket"      },
+    { name = "Inverse",     key = "inverse"     },
+    { name = "Ragdoll",     key = "ragdoll"     },
+    { name = "Jumpscare",   key = "jumpscare"   },
+    { name = "Tiny",        key = "tiny"        },
+    { name = "Balloon",     key = "balloon"     },
+    { name = "Morph",       key = "morph"       },
+    { name = "Nightvision", key = "nightvision" },
+    { name = "Control",     key = "control"     },
+}
+
+local cooldownLabels = {}
+local rowStartY = 68
+local rowHeight = 30
+
+for i, cmd in ipairs(commandList) do
+    local yPos = rowStartY + (i - 1) * rowHeight
+
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(0.55, 0, 0, 26)
+    nameLabel.Position = UDim2.new(0, 14, 0, yPos)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Text = cmd.name .. ":"
+    nameLabel.TextColor3 = Color3.fromRGB(185, 193, 199)  -- THEME.TextSecondary from titanz
+    nameLabel.Font = Enum.Font.Gotham
+    nameLabel.TextSize = 13
+    nameLabel.TextXAlignment = Enum.TextXAlignment.Left
+    nameLabel.TextYAlignment = Enum.TextYAlignment.Center
+    nameLabel.Parent = mainFrame
+
+    local cdLabel = Instance.new("TextLabel")
+    cdLabel.Size = UDim2.new(0.42, 0, 0, 26)
+    cdLabel.Position = UDim2.new(0.47, 0, 0, yPos)
+    cdLabel.BackgroundTransparency = 1
+    cdLabel.Text = "Ready"                              -- titanz uses "Ready" not "READY"
+    cdLabel.TextColor3 = Color3.fromRGB(100, 255, 100) -- THEME.AccentGreen
+    cdLabel.Font = Enum.Font.GothamBold
+    cdLabel.TextSize = 13
+    cdLabel.TextXAlignment = Enum.TextXAlignment.Right
+    cdLabel.TextYAlignment = Enum.TextYAlignment.Center
+    cdLabel.Parent = mainFrame
+
+    cooldownLabels[cmd.key] = cdLabel
+end
+
+-- ================== TITANZ UPDATE LOOP (lines 1069-1084, copied exactly) ==================
+
+task.spawn(function()
+    while true do
+        for command, label in pairs(cooldownLabels) do
+            if isCommandOnCooldown(command) then
+                local remaining = math.ceil(getRemainingCooldown(command))
+                label.Text = remaining .. "s"
+                label.TextColor3 = Color3.fromRGB(255, 100, 100)  -- THEME.AccentRed
+            else
+                label.Text = "Ready"
+                label.TextColor3 = Color3.fromRGB(100, 255, 100)  -- THEME.AccentGreen
+            end
+        end
+        task.wait(1)
+    end
+end)
+
+-- ================== DRAGGABLE ==================
+
+local dragging = false
+local dragStart = nil
+local startPos = nil
+
+mainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = mainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+mainFrame.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        mainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+print("JDxHub V2 loaded!")
